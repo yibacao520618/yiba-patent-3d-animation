@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>专利装备 3D 原理交互演示</title>
+<style>
+:root{--bg:#0e1726;--panel:rgba(15,25,40,.82);--line:rgba(148,180,214,.20);--txt:#e8f0f8;--sub:#9fb4c9;--acc:#22d3ee;--ok:#10b981;--warn:#f59e0b}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:13px/1.5 "Microsoft YaHei",system-ui,sans-serif}
+#stage{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#1b2c43 0%,#0d1624 78%)}
+#cv{display:block;width:100%;height:100%;touch-action:none}
+.panel{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px)}
+#top{left:14px;top:14px;padding:10px 14px;max-width:min(560px,calc(100% - 28px))}
+#top h1{margin:0 0 3px;font-size:16px;letter-spacing:.4px}
+#top p{margin:0;color:var(--sub);font-size:12px}
+#badge{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:99px;background:rgba(34,211,238,.13);color:var(--acc);font-size:12px}
+#hud{right:14px;top:14px;padding:10px 12px;width:206px}
+.hr{display:flex;justify-content:space-between;align-items:center;margin:5px 0;font-size:12px}
+.hr b{color:var(--acc);font-variant-numeric:tabular-nums}.hr b.ok{color:var(--ok)}.hr b.warn{color:var(--warn)}.hr b.blue{color:var(--acc)}
+.bar{height:4px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden;margin:2px 0 6px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#0891b2,#22d3ee);transition:width .12s}
+#views{right:14px;top:180px;padding:7px;display:flex;flex-direction:column;gap:5px}
+button{font:inherit;color:var(--txt);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer;transition:.15s}
+button:hover{background:rgba(34,211,238,.14)}button.on{background:rgba(34,211,238,.24);border-color:rgba(34,211,238,.55);color:#fff}
+button.primary{background:rgba(34,211,238,.20);border-color:rgba(34,211,238,.5)}
+#bottom{left:14px;right:14px;bottom:14px;padding:10px 12px}
+#steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+#steps .s{font-size:12px;padding:4px 9px}#steps .s i{font-style:normal;color:var(--acc);margin-right:5px}
+#controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#scrub{flex:1;min-width:140px;accent-color:var(--acc)}
+#stepTag{position:absolute;left:14px;bottom:132px;padding:8px 12px;max-width:min(520px,calc(100% - 28px));opacity:0;transition:opacity .3s}
+#stepTag.on{opacity:1}#stepTag b{display:block;color:var(--acc);font-size:13px}#stepTag span{color:var(--sub);font-size:12px}
+.lbl{position:absolute;transform:translate(-50%,-50%);padding:3px 8px;border-radius:6px;background:rgba(10,20,34,.82);border:1px solid var(--line);color:var(--txt);font-size:11px;white-space:nowrap;pointer-events:none;transition:opacity .15s;opacity:0}
+.lbl.amber{border-color:rgba(245,158,11,.55);color:#fcd34d}.lbl.teal{border-color:rgba(16,185,129,.55);color:#6ee7b7}.lbl.blue{border-color:rgba(34,211,238,.55);color:#67e8f9}
+@media(max-width:720px){#hud{width:165px;top:auto;bottom:180px}#views{top:auto;bottom:180px;right:8px}#top h1{font-size:14px}#stepTag{bottom:150px}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="top" class="panel">
+    <h1>专利装备 3D 原理交互演示</h1>
+    <p>拖拽旋转 · 滚轮缩放 · 时间轴与阶段跳转</p>
+    <div id="badge">待机</div>
+  </div>
+  <div id="hud" class="panel">
+    <div class="hr"><span>顶升行程</span><b id="hLift">0 mm</b></div><div class="bar"><i id="bLift"></i></div>
+    <div class="hr"><span>密封状态</span><b id="hSeal" class="warn">未密封</b></div>
+    <div class="hr"><span>腔内湿度</span><b id="hHum">68 %RH</b></div><div class="bar"><i id="bHum"></i></div>
+    <div class="hr"><span>罐盖角度</span><b id="hLid">0°</b></div>
+    <div class="hr"><span>当前阶段</span><b id="hPhase">0 / 6</b></div>
+  </div>
+  <div id="views" class="panel">
+    <button data-view="full" class="on">整机</button>
+    <button data-view="cut">半剖</button>
+    <button data-view="stage">对接</button>
+    <button data-view="lid">特写</button>
+  </div>
+  <div id="stepTag" class="panel"></div>
+  <div id="bottom" class="panel">
+    <div id="steps"></div>
+    <div id="controls">
+      <button id="prev">◀ 上一步</button>
+      <button id="play" class="primary">⏸ 暂停</button>
+      <button id="next">下一步 ▶</button>
+      <input id="scrub" type="range" min="0" max="1000" value="0">
+      <span id="scrubVal">0%</span>
+      <button id="btnCut">剖切</button>
+      <button id="btnLbl" class="on">标注</button>
+      <button id="btnShell">外壳</button>
+      <button id="btnRot">自转</button>
+      <button id="reset">重置</button>
+    </div>
+  </div>
+</div>
+<script>/*__THREE_UMD__*/</script>
+<script>/*__GEOM_JS__*/</script>
+<script>/*__APP_JS__*/</script>
+</body>
+</html>
